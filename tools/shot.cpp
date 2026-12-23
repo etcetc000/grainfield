@@ -24,7 +24,7 @@ int main() {
                 input.shown[i] = static_cast<opxy::u8>(page ? i + 4 : i);
                 input.parameters[i] = input.slots[input.shown[i]];
             }
-            grainfield::display(state, input, frame);
+            grainfield::display(state, opxy::EffectScreenInput{input, false, {}, {}, {}}, frame);
         }
         if (!opxy::draw::valid(frame)) { std::fprintf(stderr, "invalid frame\n"); return 1; }
         std::printf("%s{\"nodes\":[", first ? "" : ",");

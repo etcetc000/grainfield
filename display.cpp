@@ -38,23 +38,23 @@ void display_reset(DisplayState& state) {
     state.header.reset();
 }
 
-void display(DisplayState& state, const Input& input, Frame& frame) {
-    const i32 dt = clamp(input.elapsed, 0, 102);
-    const bool still = input.reduced_motion != 0;
-    const i32 time = amount(input.slots[0]), density = amount(input.slots[1]);
-    const i32 size = amount(input.slots[3]), shape = amount(input.slots[4]);
-    const i32 feedback = amount(input.slots[6]), reverb = amount(input.slots[7]);
+void display(DisplayState& state, const opxy::EffectScreenInput& input, Frame& frame) {
+    const i32 dt = clamp(input.elapsed(), 0, 102);
+    const bool still = input.reducedMotion() != 0;
+    const i32 time = amount(input.slots()[0]), density = amount(input.slots()[1]);
+    const i32 size = amount(input.slots()[3]), shape = amount(input.slots()[4]);
+    const i32 feedback = amount(input.slots()[6]), reverb = amount(input.slots()[7]);
     if (!still) state.clock += static_cast<u32>(dt);
 
     // The header: page 1 Time, Density, Dry, Size; page 2 Shape, Freeze, Feedback, Reverb.
     const char* const titles[8] = {"Time", "Density", "Dry", "Size", "Shape", "Freeze", "Feedback", "Reverb"};
     char values[8][header_capacity] = {};
-    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots[i]);
-    if (input.slots[5] < 0x01000000) copy(values[5], header_capacity, "off");
+    for (u32 i = 0; i < 8; ++i) header_amount(values[i], header_capacity, input.slots()[i]);
+    if (input.slots()[5] < 0x01000000) copy(values[5], header_capacity, "off");
     page_header(state.header, input, frame, titles, values, panel::bar0);
 
     // Freeze, as the effect hears it: only once switched on while it is running.
-    const u32 freeze_on = input.slots[5] >= 0x01000000 ? 1u : 0u;
+    const u32 freeze_on = input.slots()[5] >= 0x01000000 ? 1u : 0u;
     if (!state.seen) {
         state.seen = 1;
         state.last_freeze = freeze_on;
@@ -81,7 +81,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
             outline.points[63 - i].y = h;
         }
         place(frame, panel::wave0 + q, (90 + 100 * static_cast<i32>(q)) * unit, 67 * unit, unit,
-              frozen ? panel::shade_wave_frozen : panel::shade_wave, stroke);
+              frozen ? panel::shade_wave_frozen : panel::shade_wave, opxy::draw::Paint::stroke);
     }
 
     // The Time window: left is now, right the oldest, as the knob turns; Size sets its width.
@@ -97,9 +97,9 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
     } else if (!frozen) {
         state.scan = 0;
     }
-    place(frame, panel::bracket0, centre - width / 2, 0, unit, panel::shade_solid, fill_and_stroke);
-    place(frame, panel::bracket1, centre + width / 2, 0, unit, panel::shade_solid, fill_and_stroke);
-    if (frozen) place(frame, panel::lock, 452 * unit, 62 * unit, unit, panel::shade_solid, fill_and_stroke);
+    place(frame, panel::bracket0, centre - width / 2, 0, unit, panel::shade_solid, opxy::draw::Paint::fill_and_stroke);
+    place(frame, panel::bracket1, centre + width / 2, 0, unit, panel::shade_solid, opxy::draw::Paint::fill_and_stroke);
+    if (frozen) place(frame, panel::lock, 452 * unit, 62 * unit, unit, panel::shade_solid, opxy::draw::Paint::fill_and_stroke);
     else hide(frame, panel::lock);
     text(frame, panel::frozen_text, 44 * unit, 44 * unit, unit, frozen ? "frozen" : "");
 
@@ -126,7 +126,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         const i32 scale = (512 + size * 614 / 1023) * g.size / 100;    // Q10, 0.37 .. 1.35
         const u32 shade = panel::shade_grey0 + static_cast<u32>(g.age) * 6u / g.life;
         for (u32 v = 0; v < panel::shapes; ++v) {
-            if (v == variant) place(frame, first + v, static_cast<i32>(g.x) * unit, 194 * unit, scale, shade, stroke);
+            if (v == variant) place(frame, first + v, static_cast<i32>(g.x) * unit, 194 * unit, scale, shade, opxy::draw::Paint::stroke);
             else hide(frame, first + v);
         }
     }
@@ -138,12 +138,12 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         const i32 t = static_cast<i32>((state.clock * 3 / 4 + k * 256u) % 1024u);         // 0..1023
         const i32 x = centre + (static_cast<i32>(k) * 2 - 3) * width / 8;
         const i32 y = 104 * unit - t * 14;                                              // up to the window
-        place(frame, panel::riser0 + k, x, y, unit, panel::shade_grey1 + static_cast<u32>(t * 5 / 1024), stroke);
+        place(frame, panel::riser0 + k, x, y, unit, panel::shade_grey1 + static_cast<u32>(t * 5 / 1024), opxy::draw::Paint::stroke);
     }
 
     // Reverb: a tail under the grains; past half, sparkles above them.
     if (reverb) place(frame, panel::tail, 240 * unit, 194 * unit, 410 + reverb * 614 / 1023,
-                      panel::shade_grey5 - static_cast<u32>(reverb * 3 / 1024), stroke);
+                      panel::shade_grey5 - static_cast<u32>(reverb * 3 / 1024), opxy::draw::Paint::stroke);
     else hide(frame, panel::tail);
     const u32 sparks = reverb > 512 ? static_cast<u32>((reverb - 512) * 6 / 511) : 0u;
     for (u32 k = 0; k < panel::sparks; ++k) {
@@ -152,7 +152,7 @@ void display(DisplayState& state, const Input& input, Frame& frame) {
         h ^= h >> 13;
         if (k >= sparks || (h & 3u) == 0) { hide(frame, panel::spark0 + k); continue; }
         place(frame, panel::spark0 + k, static_cast<i32>(80 + h % 320u) * unit,
-              static_cast<i32>(114 + (h >> 9) % 30u) * unit, unit, panel::shade_grey0 + (h >> 20) % 3u, fill_and_stroke);
+              static_cast<i32>(114 + (h >> 9) % 30u) * unit, unit, panel::shade_grey0 + (h >> 20) % 3u, opxy::draw::Paint::fill_and_stroke);
     }
 }
 }
